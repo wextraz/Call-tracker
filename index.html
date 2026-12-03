@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Telefonáty">
+<title>Telefonáty</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a fast field tool for a caller — one thumb, zero friction, honest numbers.
+   IDEA: a tally sheet / call counter clicker: big today number, three strike buttons.
+   PICTURE: the day's counter band — huge total, goal ring, split bar of outcomes.
+   COLOUR and TYPE: oxford blue band, white panels, teal = dovoláno, slate = nedovoláno, magenta = follow-up. Red Hat Display + Text.
+   LAYOUT: one column, counter band on top, log buttons under the thumb, tabs Dnes / Statistika / Follow-up. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e8ecf6);--mute:light-dark(#5a6684,#9aa6c4);
+--line:light-dark(#dde2ee,#1f2c55);--band:#0b1f4b;--ok:light-dark(#0e8f74,#2fc9a3);--no:light-dark(#7b869e,#7f8bab);--fu:#e0115f;--soft:light-dark(#f4f6fb,#13204a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.num{font-family:"Red Hat Display",system-ui,sans-serif}
+.wrap{max-width:640px;margin:0 auto}
+.band{background:var(--band);color:#fff;padding:20px 16px 22px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .band{background:#0b1f4b}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:#b9c4e4}
+.top button{background:none;border:1px solid #33467a;color:#dfe6fb;border-radius:999px;padding:6px 12px;font:inherit;min-height:36px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:16px;align-items:center;margin-top:12px}
+.big{font-size:clamp(64px,20vw,96px);line-height:.95;font-weight:800;letter-spacing:-.02em}
+.sub{color:#b9c4e4;font-size:15px}
+.ring{width:120px;height:120px}
+.split{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#1d3166;margin-top:16px}
+.split i{display:block;height:100%;transition:width .3s}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px;color:#dfe6fb}
+.legend b{font-family:"Red Hat Display";font-size:18px;margin-right:4px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.log{padding:16px;display:grid;gap:10px}
+.who{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+input,select,textarea{font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;min-height:46px}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #4f7cff;outline-offset:2px}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lb{border:0;border-radius:16px;color:#fff;font:700 16px "Red Hat Display",sans-serif;padding:16px 6px 14px;min-height:84px;display:grid;gap:2px;place-items:center;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.lb:active{transform:translateY(2px);box-shadow:none}
+.lb small{font:500 12px "Red Hat Text";opacity:.85}
+.lb.ok{background:var(--ok)}.lb.no{background:var(--no)}.lb.fu{background:var(--fu)}
+.callrow{display:flex;gap:8px}
+.callrow a,.ghost{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;font:600 15px "Red Hat Text";cursor:pointer}
+.tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font:600 15px "Red Hat Text";padding:12px 4px;min-height:48px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--fu)}
+.tabs .cnt{display:inline-block;background:var(--fu);color:#fff;border-radius:999px;font-size:12px;padding:0 7px;margin-left:4px}
+[hidden]{display:none!important}
+.view{padding:16px;display:none}.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.tag{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font:700 13px "Red Hat Display"}
+.tag.ok{background:var(--ok)}.tag.no{background:var(--no)}.tag.fu{background:var(--fu)}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon{background:none;border:0;color:var(--mute);min-width:44px;min-height:44px;font-size:20px;cursor:pointer;border-radius:10px}
+.empty{color:var(--mute);text-align:center;padding:24px 8px}
+h2{font-size:20px;margin:4px 0 10px;line-height:1.15}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi .num{font-size:30px;font-weight:800;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;color:var(--mute);font:600 14px "Red Hat Text";min-height:40px;border-radius:10px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chart{display:flex;align-items:flex-end;gap:2px;height:170px;padding-top:8px;border-bottom:1px solid var(--line)}
+.col{flex:1;display:flex;flex-direction:column-reverse;height:100%;min-width:2px}
+.col i{display:block;width:100%}
+.col i:last-child{border-radius:3px 3px 0 0}
+.goalline{position:relative}
+.xl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+.hr{display:grid;grid-template-columns:44px minmax(0,1fr) 72px;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.hr .bar{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.hr .bar i{display:block;height:100%;background:var(--ok);border-radius:7px}
+.hr span:last-child{text-align:right;color:var(--mute);white-space:nowrap}
+.overdue .meta{color:var(--fu);font-weight:600}
+.chk{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--panel);cursor:pointer;color:var(--ok);font-size:20px}
+.sheet{position:fixed;inset:0;background:rgba(5,10,30,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.sheet>div{background:var(--panel);width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:92vh;overflow:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:8px 12px;font:500 14px "Red Hat Text";min-height:40px;cursor:pointer}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pri{background:var(--band);color:#fff;border:0;border-radius:12px;min-height:48px;font:700 16px "Red Hat Display";cursor:pointer}
+:root:not([data-theme=light]) .pri{background:light-dark(#0b1f4b,#3d5bd9)}
+.danger{color:var(--fu);background:none;border:1px solid var(--line);border-radius:12px;min-height:48px;font:600 15px "Red Hat Text";cursor:pointer}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(140%);background:#0b1f4b;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:30;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.toast button{background:#fff;color:#0b1f4b;border:0;border-radius:10px;font:700 14px "Red Hat Text";min-height:36px;padding:0 12px;cursor:pointer}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:8px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="band">
+    <div class="top"><span id="dateLbl">Dnes</span><button id="goalBtn" type="button">Cíl: 40</button></div>
+    <div class="hero">
+      <div><div class="big num" id="total">0</div><div class="sub" id="subLbl">telefonátů dnes</div></div>
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#1d3166" stroke-width="12"/>
+        <circle id="ringArc" cx="60" cy="60" r="50" fill="none" stroke="#e0115f" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 60 60)"/>
+        <text id="ringPct" x="60" y="66" text-anchor="middle" fill="#fff" font-family="Red Hat Display" font-weight="800" font-size="22">0 %</text>
+      </svg>
+    </div>
+    <div class="split" id="split"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="log" aria-label="Zapsat telefonát">
+    <div class="who">
+      <input id="inName" placeholder="Jméno / firma" list="known" autocomplete="off">
+      <input id="inPhone" placeholder="Telefon" type="tel" inputmode="tel" autocomplete="off">
+    </div>
+    <datalist id="known"></datalist>
+    <div class="callrow">
+      <a id="dialBtn" href="#">📞 Volat a pak zapsat</a>
+    </div>
+    <div class="btns">
+      <button class="lb ok" data-r="ok" type="button">Dovoláno<small>1 klik</small></button>
+      <button class="lb no" data-r="no" type="button">Nedovoláno<small>1 klik</small></button>
+      <button class="lb fu" data-r="fu" type="button">Follow-up<small>+ termín</small></button>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="today" aria-selected="true">Dnes</button>
+    <button role="tab" data-v="stats" aria-selected="false">Statistika</button>
+    <button role="tab" data-v="fu" aria-selected="false">Follow-up<span class="cnt" id="fuCnt" hidden>0</span></button>
+  </nav>
+
+  <section class="view on" id="v-today">
+    <div class="card"><ul class="list" id="todayList"></ul></div>
+  </section>
+
+  <section class="view" id="v-stats">
+    <div class="seg" id="range">
+      <button data-d="7" aria-pressed="true">7 dní</button><button data-d="30" aria-pressed="false">30 dní</button><button data-d="90" aria-pressed="false">90 dní</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <h2>Telefonáty po dnech</h2>
+      <div class="chart" id="chart"></div>
+      <div class="xl" id="xl"></div>
+      <div class="legend" style="color:var(--mute)"><span><i class="dot" style="background:var(--ok)"></i>Dovoláno</span><span><i class="dot" style="background:var(--no)"></i>Nedovoláno</span><span><i class="dot" style="background:var(--fu)"></i>Follow-up</span></div>
+    </div>
+    <div class="card">
+      <h2>Kdy se nejvíc dovoláš</h2>
+      <div id="hours"></div>
+      <p class="note">Podíl dovolaných hovorů (dovoláno + follow-up) podle hodiny.</p>
+    </div>
+    <div class="card">
+      <h2>Export a záloha</h2>
+      <div style="display:grid;gap:8px">
+        <button class="ghost" id="copyCsv" type="button">Kopírovat CSV za vybrané období</button>
+        <button class="ghost" id="dlBackup" type="button">Stáhnout zálohu všech dat</button>
+        <label class="ghost" for="upBackup">Obnovit ze zálohy…</label>
+        <input id="upBackup" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p class="note" id="syncNote"></p>
+    </div>
+  </section>
+
+  <section class="view" id="v-fu">
+    <div class="card"><ul class="list" id="fuList"></ul></div>
+    <details><summary id="doneSum">Vyřízené</summary><div class="card"><ul class="list" id="fuDone"></ul></div></details>
+  </section>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div>
+    <h2 id="shTitle">Telefonát</h2>
+    <div id="shCall" hidden class="card" style="margin:0">
+      <div class="num" id="shNum" style="font-size:30px;font-weight:800;line-height:1.1;user-select:all;-webkit-user-select:all"></div>
+      <div class="row2" style="margin-top:10px"><a class="ghost" id="shTel">📞 Vytočit</a><button class="ghost" id="shCopy" type="button">Kopírovat číslo</button></div>
+      <p class="note">Když se vytáčení neotevře: zkopíruj číslo, vlož ho v aplikaci Telefon, zavolej a po hovoru se sem vrať a vyber výsledek.</p>
+    </div>
+    <div id="shOutcome" class="btns"></div>
+    <input id="shName" placeholder="Jméno / firma" list="known">
+    <input id="shPhone" placeholder="Telefon" type="tel" inputmode="tel">
+    <div id="shDueWrap">
+      <div class="chips" id="shChips"></div>
+      <div class="row2" style="margin-top:8px"><input id="shDue" type="date" aria-label="Termín follow-upu"><input id="shTime" type="time" aria-label="Čas"></div>
+    </div>
+    <textarea id="shNote" placeholder="Poznámka (co domluveno, kdy zavolat…)"></textarea>
+    <button class="pri" id="shSave" type="button">Uložit</button>
+    <div class="row2"><button class="danger" id="shDel" type="button">Smazat</button><button class="ghost" id="shCancel" type="button">Zavřít</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="goalSheet" role="dialog" aria-modal="true">
+  <div>
+    <h2>Denní cíl telefonátů</h2>
+    <input id="goalIn" type="number" inputmode="numeric" min="1" max="500">
+    <button class="pri" id="goalSave" type="button">Uložit cíl</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" type="button">Zpět</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ds(d)};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const LBL={ok:'Dovoláno',no:'Nedovoláno',fu:'Follow-up'};
+const ABBR={ok:'✓',no:'✕',fu:'↻'};
+const DOW=['ne','po','út','st','čt','pá','so'];
+const fmtD=s=>{const d=parseD(s);return DOW[d.getDay()]+' '+d.getDate()+'. '+(d.getMonth()+1)+'.'};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+// Inside claude.ai the page runs in a sandboxed frame where tel: links are blocked → copy the number instead
+const FRAMED=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+
+let days={};      // date -> [call]
+let goal=40;
+let range=7;
+let store=null;   // {col} when db is available
+let editing=null; // {date,id} or {fresh:true,r}
+let pending=null; // call started from app
+
+/* ---------- storage: claude db (synced, per user) with localStorage fallback ---------- */
+const LS='calltracker.v1';
+function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');days=o.days||{};goal=o.goal||40}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({days,goal}))}catch(e){}}
+const queues={};
+function writeDoc(id,body){
+  saveLocal();
+  if(!store)return;
+  const q=queues[id]||(queues[id]={busy:false,next:null});
+  q.next=body;
+  if(q.busy)return;
+  const run=async()=>{q.busy=true;while(q.next){const b=q.next;q.next=null;
+    try{await store.col.doc(id).set(b)}catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await store.col.doc(id).set(b)}catch(e2){showSync('Nepodařilo se uložit do cloudu – data jsou zatím jen v tomto zařízení.')}}else showSync('Ukládání do cloudu selhalo ('+(e&&e.code||'chyba')+').')}}
+    q.busy=false};
+  run();
+}
+const saveDay=d=>writeDoc('d-'+d,{date:d,calls:days[d]||[]});
+const saveSettings=()=>writeDoc('settings',{goal});
+function showSync(t){$('#syncNote').textContent=t}
+
+async function connect(){
+  if(!window.claude||!claude.use){showSync(FRAMED?'Data se ukládají jen v tomto prohlížeči.':'Data jsou uložená jen v tomto telefonu. Jednou za čas si stáhni zálohu.');return}
+  try{
+    const db=await claude.use('db'),user=await claude.use('user');
+    const id=user&&await user.id();
+    if(!db||!id){showSync('Data se ukládají jen v tomto prohlížeči (přihlas se pro synchronizaci).');return}
+    const col=db.collection('data/users/'+id);
+    let first=true;
+    const timer=setTimeout(()=>showSync('Cloud zatím neodpovídá – zobrazuji data z tohoto zařízení.'),10000);
+    col.onSnapshot(snap=>{
+      if(!snap.metadata.fromCache){clearTimeout(timer);showSync('Synchronizováno s tvým účtem – data uvidíš na každém zařízení.')}
+      const remote={};let rg=null;
+      snap.docs.forEach(d=>{const b=d.data()||{};if(d.id==='settings')rg=b.goal;else if(d.id.startsWith('d-')&&Array.isArray(b.calls))remote[d.id.slice(2)]=b.calls});
+      if(first&&!snap.metadata.fromCache){
+        first=false;
+        store={col};
+        // push local-only days up once (first run / offline entries)
+        Object.keys(days).forEach(k=>{if(!remote[k]&&days[k].length){remote[k]=days[k];saveDay(k)}});
+        if(rg==null&&goal!==40)saveSettings();
+      }
+      if(snap.metadata.hasPendingWrites)return;
+      days=remote;if(rg)goal=rg;saveLocal();render();
+    },e=>{clearTimeout(timer);showSync('Synchronizace nedostupná – data jsou jen v tomto zařízení.')});
+  }catch(e){showSync('Data se ukládají jen v tomto prohlížeči.')}
+}
+
+/* ---------- actions ---------- */
+let undoFn=null,toastT;
+function toast(t,undo){$('#toastTxt').textContent=t;undoFn=undo;$('#toastBtn').hidden=!undo;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),4500)}
+$('#toastBtn').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('#toast').classList.remove('on')};
+
+function addCall(c){const d=ds(new Date(c.t));(days[d]=days[d]||[]).push(c);saveDay(d);render();return d}
+function removeCall(d,id){days[d]=(days[d]||[]).filter(c=>c.id!==id);saveDay(d);render()}
+function findCall(d,id){return(days[d]||[]).find(c=>c.id===id)}
+
+function quickLog(r){
+  const name=$('#inName').value.trim(),phone=$('#inPhone').value.trim();
+  const c={id:uid(),t:Date.now(),r,name,phone,note:''};
+  if(r==='fu'){c.due=addD(ds(new Date()),1);c.done=false}
+  const d=addCall(c);
+  $('#inName').value='';$('#inPhone').value='';
+  if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
+  if(r==='fu'){openSheet({date:d,id:c.id},true)}
+  else toast(LBL[r]+' zapsáno'+(name?' · '+name:''),()=>removeCall(d,c.id));
+}
+document.querySelectorAll('.log .lb').forEach(b=>b.onclick=()=>quickLog(b.dataset.r));
+
+// Call from the app → when user comes back, ask for the outcome
+function telHref(p){return'tel:'+p.replace(/[^\d+]/g,'')}
+$('#inPhone').addEventListener('input',updDial);
+function updDial(){const p=$('#inPhone').value.trim();$('#dialBtn').href=p&&!FRAMED?telHref(p):'#';
+  $('#dialBtn').textContent=FRAMED?(p?'📋 Hovor na '+p+': zkopírovat a zapsat':'📋 Hovor: zkopírovat číslo a zapsat'):(p?'📞 Volat '+p+' a pak zapsat':'📞 Volat a pak zapsat (zadej číslo)')}
+$('#dialBtn').addEventListener('click',e=>{
+  const p=$('#inPhone').value.trim();
+  if(!p){e.preventDefault();$('#inPhone').focus();return}
+  const name=$('#inName').value.trim();
+  if(FRAMED){e.preventDefault();pending={name,phone:p,t:Date.now()};askPending(true)}
+  else startCall(name,p);
+  // clear after the browser has followed the tel: link
+  setTimeout(()=>{$('#inName').value='';$('#inPhone').value='';updDial()},300);
+});
+let left=false;
+function startCall(name,phone){
+  pending={name,phone,t:Date.now()};left=false;
+  // if the dialer didn't take over within ~1 s, open the call panel so the user is never stuck
+  setTimeout(()=>{if(pending&&!left&&document.visibilityState==='visible')askPending(true)},1000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){left=true;return}if(pending)setTimeout(()=>askPending(false),300)});
+window.addEventListener('blur',()=>{if(pending)left=true});
+function askPending(callMode){if(!pending||$('#sheet').classList.contains('on'))return;editing={fresh:true,pre:pending,call:callMode};pending=null;openSheet(null)}
+$('#shCopy').onclick=async()=>{
+  const p=$('#shNum').textContent;
+  try{await navigator.clipboard.writeText(p);toast('Číslo zkopírováno – vlož ho v aplikaci Telefon')}
+  catch(e){const r=document.createRange();r.selectNodeContents($('#shNum'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Číslo označeno – podrž a zvol Kopírovat')}
+};
+
+/* ---------- sheet (detail / edit / outcome after call) ---------- */
+const sheet=$('#sheet');
+let shR='ok';
+function setR(r){shR=r;document.querySelectorAll('#shOutcome .lb').forEach(b=>b.style.opacity=b.dataset.r===r?1:.35);$('#shDueWrap').hidden=r!=='fu'}
+$('#shOutcome').innerHTML=['ok','no','fu'].map(r=>`<button class="lb ${r}" data-r="${r}" type="button">${LBL[r]}</button>`).join('');
+$('#shOutcome').onclick=e=>{const b=e.target.closest('.lb');if(b){setR(b.dataset.r);if(b.dataset.r==='fu'&&!$('#shDue').value)$('#shDue').value=addD(ds(new Date()),1)}};
+const CHIPS=[['Zítra',1],['Za 2 dny',2],['Za 3 dny',3],['Za týden',7],['Za 2 týdny',14],['Za měsíc',30]];
+$('#shChips').innerHTML=CHIPS.map(([l,n])=>`<button type="button" data-n="${n}">${l}</button>`).join('');
+$('#shChips').onclick=e=>{const b=e.target.closest('button');if(b)$('#shDue').value=addD(ds(new Date()),+b.dataset.n)};
+
+function openSheet(ref,isNewFu){
+  let c;
+  if(ref){editing=ref;c=findCall(ref.date,ref.id);if(!c)return}
+  else c={r:'ok',name:editing.pre.name,phone:editing.pre.phone,note:''};
+  $('#shTitle').textContent=ref?(isNewFu?'Follow-up zapsán – kdy znovu?':'Upravit telefonát · '+tm(c.t)):(editing.call?'Zavolej a zapiš výsledek':'Jak hovor dopadl?');
+  const callMode=!ref&&editing.call&&c.phone;
+  $('#shCall').hidden=!callMode;
+  if(callMode){$('#shNum').textContent=c.phone;$('#shTel').href=telHref(c.phone);$('#shTel').hidden=FRAMED}
+  $('#shName').value=c.name||'';$('#shPhone').value=c.phone||'';$('#shNote').value=c.note||'';
+  $('#shDue').value=c.due||'';$('#shTime').value=c.dueTime||'';
+  $('#shDel').hidden=!ref;
+  setR(c.r);sheet.classList.add('on');
+}
+function closeSheet(){sheet.classList.remove('on');editing=null}
+$('#shCancel').onclick=closeSheet;
+sheet.onclick=e=>{if(e.target===sheet)closeSheet()};
+$('#shSave').onclick=()=>{
+  const f={r:shR,name:$('#shName').value.trim(),phone:$('#shPhone').value.trim(),note:$('#shNote').value.trim()};
+  if(shR==='fu'){f.due=$('#shDue').value||addD(ds(new Date()),1);f.dueTime=$('#shTime').value||''}
+  if(editing.fresh){
+    const c=Object.assign({id:uid(),t:editing.pre.t},f);if(shR==='fu')c.done=false;
+    const d=addCall(c);closeSheet();toast(LBL[c.r]+' zapsáno',()=>removeCall(d,c.id));return;
+  }
+  const c=findCall(editing.date,editing.id);
+  if(c){Object.assign(c,f);if(f.r!=='fu'){delete c.due;delete c.dueTime;delete c.done}else if(c.done==null)c.done=false;saveDay(editing.date)}
+  closeSheet();render();
+};
+$('#shDel').onclick=()=>{
+  const{date,id}=editing;const c=findCall(date,id);const idx=days[date].indexOf(c);
+  removeCall(date,id);closeSheet();
+  toast('Smazáno',()=>{days[date].splice(idx,0,c);saveDay(date);render()});
+};
+
+/* goal */
+$('#goalBtn').onclick=()=>{$('#goalIn').value=goal;$('#goalSheet').classList.add('on');setTimeout(()=>$('#goalIn').focus(),50)};
+$('#goalSheet').onclick=e=>{if(e.target.id==='goalSheet')$('#goalSheet').classList.remove('on')};
+$('#goalSave').onclick=()=>{const v=Math.max(1,Math.min(500,parseInt($('#goalIn').value)||40));if(v!==goal){goal=v;saveSettings()}$('#goalSheet').classList.remove('on');render()};
+
+/* tabs & range */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
+  try{localStorage.setItem(LS+'.tab',b.dataset.v)}catch(e){}
+});
+$('#range').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.d;document.querySelectorAll('#range button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderStats()};
+
+/* ---------- render ---------- */
+const count=list=>{const o={ok:0,no:0,fu:0};list.forEach(c=>o[c.r]++);return o};
+function row(c,d,showDate){
+  const who=c.name||c.phone||'Bez jména';
+  const meta=[showDate?fmtD(d)+' '+tm(c.t):tm(c.t),c.name&&c.phone?c.phone:'',c.r==='fu'&&c.due?'→ '+fmtD(c.due)+(c.dueTime?' '+c.dueTime:''):'',c.note].filter(Boolean).join(' · ');
+  return`<li><span class="tag ${c.r}" aria-label="${LBL[c.r]}">${ABBR[c.r]}</span><div><div class="nm">${esc(who)}</div><div class="meta">${esc(meta)}</div></div><button class="icon" data-edit="${esc(d)}|${esc(c.id)}" aria-label="Upravit">⋯</button></li>`;
+}
+function render(){
+  const t=ds(new Date());const list=days[t]||[];const n=count(list);const tot=list.length;
+  $('#dateLbl').textContent=fmtD(t).replace(/^(\S+)/,s=>({po:'Pondělí',út:'Úterý',st:'Středa',čt:'Čtvrtek',pá:'Pátek',so:'Sobota',ne:'Neděle'}[s]));
+  $('#goalBtn').textContent='Cíl: '+goal;
+  $('#total').textContent=tot;
+  const left=goal-tot;
+  $('#subLbl').textContent=tot===1?'telefonát dnes':(tot>=2&&tot<=4?'telefonáty dnes':'telefonátů dnes');
+  $('#subLbl').textContent+=left>0?' · zbývá '+left:' · cíl splněn';
+  const p=Math.min(1,tot/goal);const C=2*Math.PI*50;
+  $('#ringArc').setAttribute('stroke-dasharray',(p*C)+' '+C);$('#ringPct').textContent=Math.round(tot/goal*100)+' %';
+  $('#split').innerHTML=tot?['ok','fu','no'].map(r=>`<i style="width:${n[r]/tot*100}%;background:var(--${r})"></i>`).join(''):'';
+  const reach=tot?Math.round((n.ok+n.fu)/tot*100):0;
+  $('#legend').innerHTML=`<span><i class="dot" style="background:var(--ok)"></i><b>${n.ok}</b>dovoláno</span><span><i class="dot" style="background:var(--no)"></i><b>${n.no}</b>nedovoláno</span><span><i class="dot" style="background:var(--fu)"></i><b>${n.fu}</b>follow-up</span><span style="margin-left:auto"><b>${reach} %</b>dovolatelnost</span>`;
+  $('#todayList').innerHTML=list.length?list.slice().reverse().map(c=>row(c,t)).join(''):'<li class="empty" style="display:block">Zatím žádný hovor. Zapiš první tlačítkem výš.</li>';
+  // known names for autocomplete
+  const names=new Set();Object.values(days).forEach(l=>l.forEach(c=>{if(c.name)names.add(c.name)}));
+  $('#known').innerHTML=[...names].slice(-200).map(v=>`<option value="${esc(v)}">`).join('');
+  renderFu();renderStats();
+}
+function renderFu(){
+  const t=ds(new Date());const open=[],done=[];
+  Object.entries(days).forEach(([d,l])=>l.forEach(c=>{if(c.r==='fu')(c.done?done:open).push([d,c])}));
+  open.sort((a,b)=>(a[1].due||'').localeCompare(b[1].due||'')||(a[1].dueTime||'').localeCompare(b[1].dueTime||''));
+  done.sort((a,b)=>b[1].t-a[1].t);
+  const due=open.filter(([,c])=>(c.due||t)<=t).length;
+  $('#fuCnt').hidden=!due;$('#fuCnt').textContent=due;
+  const li=([d,c])=>{
+    const who=c.name||c.phone||'Bez jména';const od=(c.due||t)<t;const today=c.due===t;
+    const when=(od?'Po termínu · ':today?'Dnes · ':'')+(c.due?fmtD(c.due):'')+(c.dueTime?' '+c.dueTime:'');
+    const tel=c.phone?`<a href="${esc(telHref(c.phone))}" class="icon" aria-label="Volat ${esc(c.phone)}" data-call="${esc(d)}|${esc(c.id)}" style="display:grid;place-items:center;text-decoration:none">📞</a>`:'';
+    return`<li class="${od?'overdue':''}" style="grid-template-columns:auto minmax(0,1fr) auto auto"><button class="chk" data-done="${esc(d)}|${esc(c.id)}" aria-label="${c.done?'Vrátit':'Označit jako vyřízené'}">${c.done?'✓':''}</button><div data-edit="${esc(d)}|${esc(c.id)}" style="cursor:pointer"><div class="nm">${esc(who)}</div><div class="meta">${esc([when,c.phone&&c.name?c.phone:'',c.note].filter(Boolean).join(' · '))}</div></div>${tel}<button class="icon" data-edit="${esc(d)}|${esc(c.id)}" aria-label="Upravit">⋯</button></li>`;
+  };
+  $('#fuList').innerHTML=open.length?open.map(li).join(''):'<li class="empty" style="display:block">Žádné otevřené follow-upy.</li>';
+  $('#fuDone').innerHTML=done.length?done.slice(0,100).map(li).join(''):'<li class="empty" style="display:block">Zatím nic.</li>';
+  $('#doneSum').textContent='Vyřízené ('+done.length+')';
+}
+function periodDays(){const t=ds(new Date());const a=[];for(let i=range-1;i>=0;i--)a.push(addD(t,-i));return a}
+function renderStats(){
+  const ds_=periodDays();const all=[];ds_.forEach(d=>(days[d]||[]).forEach(c=>all.push(c)));
+  const n=count(all);const tot=all.length;const active=ds_.filter(d=>(days[d]||[]).length).length;
+  const best=ds_.reduce((b,d)=>((days[d]||[]).length>(days[b]||[]).length?d:b),ds_[0]);
+  const bestN=(days[best]||[]).length;const hit=ds_.filter(d=>(days[d]||[]).length>=goal).length;
+  const K=[[tot,'telefonátů celkem'],[tot?Math.round((n.ok+n.fu)/tot*100)+' %':'–','dovolatelnost'],[active?Math.round(tot/active):0,'průměr na aktivní den'],[n.fu,'follow-upů'],[bestN?bestN:'–',bestN?'nejlepší den ('+fmtD(best)+')':'nejlepší den'],[hit+' / '+active,'dní se splněným cílem']];
+  $('#kpis').innerHTML=K.map(([v,l])=>`<div class="kpi"><div class="num">${esc(v)}</div><span>${esc(l)}</span></div>`).join('');
+  const max=Math.max(goal,...ds_.map(d=>(days[d]||[]).length),1);
+  $('#chart').innerHTML=ds_.map(d=>{const c=count(days[d]||[]);const s=c.ok+c.no+c.fu;
+    return`<div class="col" title="${fmtD(d)}: ${s} (✓${c.ok} ✕${c.no} ↻${c.fu})">${['ok','fu','no'].map(r=>c[r]?`<i style="height:${c[r]/max*100}%;background:var(--${r})"></i>`:'').join('')}</div>`}).join('');
+  $('#chart').style.background=`linear-gradient(to top,transparent calc(${goal/max*100}% - 1px),var(--fu) calc(${goal/max*100}% - 1px),var(--fu) ${goal/max*100}%,transparent ${goal/max*100}%)`;
+  $('#chart').style.backgroundBlendMode='normal';
+  $('#xl').innerHTML=`<span>${fmtD(ds_[0])}</span><span style="color:var(--fu)">— cíl ${goal}</span><span>dnes</span>`;
+  const H={};all.forEach(c=>{const h=new Date(c.t).getHours();H[h]=H[h]||{a:0,r:0};H[h].a++;if(c.r!=='no')H[h].r++});
+  const hrs=Object.keys(H).map(Number).sort((a,b)=>a-b);
+  $('#hours').innerHTML=hrs.length?hrs.map(h=>{const p=Math.round(H[h].r/H[h].a*100);return`<div class="hr"><span>${pad(h)}:00</span><div class="bar"><i style="width:${p}%"></i></div><span>${p} % · ${H[h].a}×</span></div>`}).join(''):'<p class="empty">Zatím málo dat.</p>';
+}
+
+/* list clicks */
+document.addEventListener('click',e=>{
+  const ed=e.target.closest('[data-edit]');
+  const dn=e.target.closest('[data-done]');
+  if(dn){const[d,id]=dn.dataset.done.split('|');const c=findCall(d,id);if(c){c.done=!c.done;saveDay(d);render();if(c.done)toast('Follow-up vyřízen',()=>{c.done=false;saveDay(d);render()})}return}
+  if(e.target.closest('[data-call]')){const[d,id]=e.target.closest('[data-call]').dataset.call.split('|');const c=findCall(d,id);if(!c)return;if(FRAMED){e.preventDefault();pending={name:c.name,phone:c.phone,t:Date.now()};askPending(true)}else startCall(c.name,c.phone);return}
+  if(ed){const[d,id]=ed.dataset.edit.split('|');openSheet({date:d,id})}
+});
+
+$('#copyCsv').onclick=async()=>{
+  const rows=[['datum','cas','vysledek','jmeno','telefon','follow_up','vyrizeno','poznamka']];
+  periodDays().forEach(d=>(days[d]||[]).forEach(c=>rows.push([d,tm(c.t),LBL[c.r],c.name,c.phone,c.due||'',c.r==='fu'?(c.done?'ano':'ne'):'',c.note])));
+  const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+  try{await navigator.clipboard.writeText(csv);toast('CSV zkopírováno ('+(rows.length-1)+' řádků)')}catch(e){toast('Kopírování nepovoleno')}
+};
+
+/* backup: download (standalone only – downloads are blocked inside claude.ai) and restore/merge */
+$('#dlBackup').hidden=FRAMED;
+$('#dlBackup').onclick=()=>{
+  const blob=new Blob([JSON.stringify({app:'telefonaty',v:1,goal,days},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='telefonaty-zaloha-'+ds(new Date())+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  try{localStorage.setItem(LS+'.lastBackup',ds(new Date()))}catch(e){}
+};
+$('#upBackup').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());if(!o||typeof o.days!=='object')throw 0;
+    let added=0;
+    Object.entries(o.days).forEach(([d,l])=>{
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Array.isArray(l))return;
+      const cur=days[d]||[];const ids=new Set(cur.map(c=>c.id));
+      const fresh=l.filter(c=>c&&c.id&&['ok','no','fu'].includes(c.r)&&typeof c.t==='number'&&!ids.has(c.id));
+      if(fresh.length){days[d]=cur.concat(fresh).sort((a,b)=>a.t-b.t);added+=fresh.length;saveDay(d)}
+    });
+    render();toast('Obnoveno: '+added+' nových záznamů');
+  }catch(err){toast('Soubor není platná záloha')}
+};
+
+/* standalone PWA: home-screen icon, offline cache, persistent storage */
+if(!FRAMED&&location.protocol.startsWith('http')){
+  [['manifest','manifest.webmanifest'],['apple-touch-icon','icon-180.png']].forEach(([rel,href])=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+}
+
+/* boot */
+loadLocal();
+try{const tb=localStorage.getItem(LS+'.tab');if(tb)document.querySelector(`.tabs button[data-v="${tb}"]`)?.click()}catch(e){}
+updDial();render();
+setInterval(()=>{if(document.visibilityState==='visible'&&!sheet.classList.contains('on'))render()},60000);
+connect();
+}
+</script>
+</body>
+</html>
